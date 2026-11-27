@@ -13,6 +13,7 @@ defines/clk_params.sv
 -y lib/peripherals
 -y lib/wishbone
 
+-y external/periph-wb/common
 -y external/periph-wb/spondon/design
 -y external/periph-wb/dotara/design
 -y external/periph-wb/karnaphuli/design

@@ -71,6 +71,9 @@ add_file $ROOT/synth/tang9k.sdc
 set_option -top_module tang9k_top
 set_option -output_base_name SoC_tang9k
 
+# The onboard SPI flash sits on the MSPI configuration pins (59-62)
+set_option -use_mspi_as_gpio 1
+
 #---------------------------------------------------------
 # Synthesize, Place & Route, Generate Bitstream
 #---------------------------------------------------------

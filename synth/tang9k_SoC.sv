@@ -67,7 +67,7 @@ module tang9k_SoC #(
         rst <= buttons[1];
     end
 
-    assign extsf_sclk  = spi_sclk;
+    assign extsf_clk   = spi_sclk;
     assign extsf_mosi  = spi_mosi;
     assign spi_miso[0] = extsf_miso;
     assign extsf_cs_n  = spi_cs_n[0];

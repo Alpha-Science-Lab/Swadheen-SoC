@@ -88,6 +88,7 @@ help:
 	@echo "  test/...    Builds and runs the specified test"
 	@echo "  test-all    Runs every self-checking test and fails if any does not pass"
 	@echo "  check-cpu-sync  Fails if the CPU core differs from ../Hadi-V"
+	@echo "  check-std-sync  Fails if std/ differs from ../Hadi-V or ../Swadheen-FDK"
 	@echo "  show        Show the waveform of the most recently run test (if available)"
 # 	@echo "  bootloader  Build the bootloader"
 	@echo "  synthesis   Synthesize the MCU using Vivado"
@@ -124,6 +125,16 @@ check-cpu-sync:
 	done; \
 	[ $$status -eq 0 ] && echo "CPU core matches ../Hadi-V"; exit $$status
 
+# The firmware library std/ is shared with ../Hadi-V and ../Swadheen-FDK; the copies must stay identical
+.PHONY: check-std-sync
+check-std-sync:
+	@ status=0; \
+	for repo in ../Hadi-V ../Swadheen-FDK; do \
+		if [ ! -d $$repo/std ]; then echo "not found: $$repo/std"; status=1; continue; fi; \
+		if ! diff -rq std $$repo/std; then status=1; fi; \
+	done; \
+	[ $$status -eq 0 ] && echo "std/ matches ../Hadi-V and ../Swadheen-FDK"; exit $$status
+
 ################################################################################
 #                                   Synthesis                                  #
 ################################################################################
@@ -145,7 +156,12 @@ synthesis_gw: $(TANG9K_BITSTREAM)
 flash_tang9k: $(TANG9K_BITSTREAM)
 	openFPGALoader -b tangnano9k -f $(TANG9K_BITSTREAM)
 
-$(TANG9K_BITSTREAM): $(BUILD_DIR)/$(C_DIR)/$(BOOTLOADER)/init.mem $(GOWIN_PLL_WRAPPER) $(SYNTH_DIR)/tang9k.cst $(SYNTH_DIR)/tang9k.sdc $(GOWIN_TCL_SCRIPT)
+# Everything tang9k_synth.tcl reads, so that an RTL change rebuilds the bitstream
+TANG9K_RTL = $(wildcard $(DEFINES_DIR)/*.sv lib/*.sv lib/peripherals/*.sv lib/wishbone/*.sv \
+                        external/periph-wb/common/cdc_sync.sv external/periph-wb/*/design/*.sv \
+                        $(RTL_DIR)/*.sv $(SYNTH_DIR)/*.sv $(SYNTH_DIR)/*.v)
+
+$(TANG9K_BITSTREAM): $(BUILD_DIR)/$(C_DIR)/$(BOOTLOADER)/init.mem $(GOWIN_PLL_WRAPPER) $(SYNTH_DIR)/tang9k.cst $(SYNTH_DIR)/tang9k.sdc $(GOWIN_TCL_SCRIPT) $(TANG9K_RTL)
 	@ $(PYTHON) split_mem.py $(BUILD_DIR)/$(C_DIR)/$(BOOTLOADER)/init.mem
 	@ mkdir -p $(BUILD_DIR)/$(SYNTH_DIR)/tang9k
 	cd $(BUILD_DIR)/$(SYNTH_DIR)/tang9k && $(GOWIN_SH) $(CURDIR)/$(GOWIN_TCL_SCRIPT)

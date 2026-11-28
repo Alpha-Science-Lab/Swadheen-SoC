@@ -35,6 +35,7 @@ set SOURCES {
     lib/peripherals/*.sv
     lib/wishbone/*.sv
 
+    external/periph-wb/common/cdc_sync.sv
     external/periph-wb/spondon/design/*.sv
     external/periph-wb/dotara/design/*.sv
     external/periph-wb/bashi/design/*.sv

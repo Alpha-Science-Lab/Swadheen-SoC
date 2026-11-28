@@ -63,9 +63,11 @@ The following peripherals from the original framework are being dropped from thi
 ## • Development Status
 
 * **Design**: SoC integration complete; peripherals are developed in the `periph-wb` repository
-* **Verification**: Self-checking assembly tests for the core, run with `make test-all`
+* **Verification**: Self-checking assembly tests for the core, peripheral demos on the whole SoC and the peripheral unit testbenches, run with `make test-all`
 * **Synthesis**: Targets **Sipeed Tang Nano 9K** (`make synthesis_gw`, `make flash_tang9k`) and **Digilent Basys3** (`make synthesis`)
 * **CPU core**: shared with the `Hadi-V` repository; `make check-cpu-sync` fails if the two copies differ
+* **Firmware library**: `std/` is shared with `Hadi-V` and `Swadheen-FDK`; `make check-std-sync` fails if the copies differ
+* **Interrupts**: the peripheral interrupts reach the CPU through an interrupt controller with a mask and a pending register (`rtl/interrupt_controller.sv`, `test/c/irq_demo.c`)
 
 ---
 
@@ -129,7 +131,13 @@ This will:
 make test-all
 ```
 
-Runs every assembly test (the multiply/divide tests with `M_EXT=1`) and every SystemVerilog testbench in private build directories. It exits non-zero if any test does not report "All tests passed". The C programs under `test/c` are demos and benchmarks, not self-checking tests.
+Runs, in private build directories:
+
+* every assembly test (the multiply/divide tests with `M_EXT=1`) and every SystemVerilog testbench under `test/sv`; each must report "All tests passed"
+* the peripheral demos `gpio_demo`, `uart1_demo`, `i2c_demo`, `i2s_demo`, `spi_demo` and `irq_demo` on the whole SoC, against the pin models in `sim/periph_models.sv`; each must report "PERIPHERAL DEMO PASSED"
+* the unit testbenches of the peripherals (`make -C external/periph-wb test`)
+
+It exits non-zero if any of them fails. The other C programs under `test/c` are demos and benchmarks, not self-checking tests.
 
 ---
 

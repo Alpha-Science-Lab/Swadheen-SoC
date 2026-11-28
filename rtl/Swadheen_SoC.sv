@@ -123,15 +123,18 @@ module Swadheen_SoC #(
     logic uart0_interrupt, uart1_interrupt;
     logic timer_interrupt;
 
-    logic external_interrupt;
-    assign external_interrupt = |{
+    // Sources of the interrupt controller, bit 0 first (see INTC_SRC_* in peripherals.h)
+    logic [5:0] interrupt_sources;
+    assign interrupt_sources = {
         test_interrupt,
-        uart0_interrupt,
-        uart1_interrupt,
-        i2c_intr,
+        spi_intr,
         i2s_intr,
-        spi_intr
+        i2c_intr,
+        uart1_interrupt,
+        uart0_interrupt
     };
+
+    logic external_interrupt;
 
     // Instantiate CPU
     Hadi_V #(
@@ -148,18 +151,20 @@ module Swadheen_SoC #(
 
     
     // Memory bus interconnect
-    wishbone_interface slaves[12]();
+    wishbone_interface slaves[13]();
     wishbone_interconnect #(
-        .NUM_SLAVES(12),
+        .NUM_SLAVES(13),
         .SLAVE_ADDRESS({
             MEMORY_START, LEDS_START, BUTTONS_START, UART_START, 
             UART1_START, TIMER_START, PWM_START, I2C_START, 
-            I2S_START, SPI_START, GPIO_START, TEST_START
+            I2S_START, SPI_START, GPIO_START, TEST_START,
+            INTC_START
         }),
         .SLAVE_SIZE({
             MEMORY_SIZE, LEDS_SIZE, BUTTONS_SIZE, UART_SIZE, 
             UART_SIZE, TIMER_SIZE, PWM_SIZE, I2C_SIZE, 
-            I2S_SIZE, SPI_SIZE, GPIO_SIZE, TEST_SIZE
+            I2S_SIZE, SPI_SIZE, GPIO_SIZE, TEST_SIZE,
+            INTC_SIZE
         })
     ) peripheral_bus_interconnect (
         .clk(clk),
@@ -338,6 +343,18 @@ module Swadheen_SoC #(
         .rst(rst),
         .interrupt(test_interrupt),
         .wishbone(slaves[11])
+    );
+
+    interrupt_controller #(
+        .ADDRESS(INTC_START),
+        .SIZE(INTC_SIZE),
+        .NUM_SOURCES(6)
+    ) wb_intc (
+        .clk(clk),
+        .rst(rst),
+        .sources(interrupt_sources),
+        .interrupt(external_interrupt),
+        .wishbone(slaves[12])
     );
 
 endmodule

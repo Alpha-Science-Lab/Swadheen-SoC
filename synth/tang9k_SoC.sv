@@ -122,14 +122,19 @@ module tang9k_SoC #(
     logic uart0_interrupt, uart1_interrupt;
     logic timer_interrupt;
 
-    logic external_interrupt;
-    assign external_interrupt = |{
-        uart0_interrupt,
-        uart1_interrupt,
-        i2c_intr,
+    // Sources of the interrupt controller, bit 0 first (see INTC_SRC_* in peripherals.h).
+    // Bit 5 is the test peripheral, which only exists in simulation.
+    logic [5:0] interrupt_sources;
+    assign interrupt_sources = {
+        1'b0,
+        spi_intr,
         i2s_intr,
-        spi_intr
+        i2c_intr,
+        uart1_interrupt,
+        uart0_interrupt
     };
+
+    logic external_interrupt;
 
     // Instantiate CPU
     Hadi_V #(
@@ -151,12 +156,12 @@ module tang9k_SoC #(
         .SLAVE_ADDRESS({
             MEMORY_START, LEDS_START, BUTTONS_START, UART_START, 
             UART1_START, TIMER_START,PWM_START, I2C_START, 
-            I2S_START, SPI_START, GPIO_START, TEST_START
+            I2S_START, SPI_START, GPIO_START, INTC_START
         }),
         .SLAVE_SIZE({
             MEMORY_SIZE, LEDS_SIZE, BUTTONS_SIZE, UART_SIZE, 
             UART_SIZE, TIMER_SIZE, PWM_SIZE, I2C_SIZE, 
-            I2S_SIZE, SPI_SIZE, GPIO_SIZE, TEST_SIZE
+            I2S_SIZE, SPI_SIZE, GPIO_SIZE, INTC_SIZE
         })
     ) peripheral_bus_interconnect (
         .clk(clk),
@@ -325,6 +330,18 @@ module tang9k_SoC #(
         .i2s_ws(i2s_lrclk),
         .i2s_sd_o(i2s_sdout),
         .pwm_out(pwm_out)
+    );
+
+    interrupt_controller #(
+        .ADDRESS(INTC_START),
+        .SIZE(INTC_SIZE),
+        .NUM_SOURCES(6)
+    ) wb_intc (
+        .clk(clk),
+        .rst(rst),
+        .sources(interrupt_sources),
+        .interrupt(external_interrupt),
+        .wishbone(slaves[11])
     );
 
 endmodule

@@ -35,12 +35,10 @@ set SOURCES {
     lib/peripherals/*.sv
     lib/wishbone/*.sv
 
+    external/periph-wb/common/cdc_sync.sv
     external/periph-wb/spondon/design/*.sv
     external/periph-wb/dotara/design/*.sv
-    external/periph-wb/bashi/design/bashi_pkg.sv
-    external/periph-wb/bashi/design/bashi_regs.sv
-    external/periph-wb/bashi/design/bashi_i2s_tx.sv
-    external/periph-wb/bashi/design/bashi_wb_i2s.sv
+    external/periph-wb/bashi/design/*.sv
     external/periph-wb/karnaphuli/design/*.sv
     external/periph-wb/brahmaputra/design/*.sv
     
@@ -73,6 +71,9 @@ add_file $ROOT/synth/tang9k.sdc
 #---------------------------------------------------------
 set_option -top_module tang9k_top
 set_option -output_base_name SoC_tang9k
+
+# The onboard SPI flash sits on the MSPI configuration pins (59-62)
+set_option -use_mspi_as_gpio 1
 
 #---------------------------------------------------------
 # Synthesize, Place & Route, Generate Bitstream

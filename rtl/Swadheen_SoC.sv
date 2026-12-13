@@ -67,7 +67,7 @@ module Swadheen_SoC #(
         rst <= buttons[0];
     end
 
-    assign extsf_sclk  = spi_sclk;
+    assign extsf_clk   = spi_sclk;
     assign extsf_mosi  = spi_mosi;
     assign spi_miso[0] = extsf_miso;
     assign extsf_cs_n  = spi_cs_n[0];
@@ -78,6 +78,14 @@ module Swadheen_SoC #(
     
     // peipheral wires
     logic uart_rx_gpio, uart_tx_gpio;
+    logic uart_rx_gpio_raw;
+
+    // The pin is asynchronous to clk
+    synchronizer uart1_rx_sync(
+        .clk(clk),
+        .async_in(uart_rx_gpio_raw),
+        .sync_out(uart_rx_gpio)
+    );
 
     logic [15:0] pwm_out;
 
@@ -96,12 +104,17 @@ module Swadheen_SoC #(
     logic spi_miso_mux_o;
     logic [3:0] spi_cs_n;
 
+    logic i2s_intr;
+    logic i2s_bclk;
+    logic i2s_lrclk;
+    logic i2s_sdout;
+
     /* spi_miso is driven by multiple
         sources from GPIO  */
     assign spi_miso_mux_o = 
         (spi_cs_n == 4'h7) ? spi_miso[3] :
-        (spi_cs_n == 4'hB) ? spi_miso[1] :
-        (spi_cs_n == 4'hD) ? 1'b0 :  // No device connected to this CS
+        (spi_cs_n == 4'hB) ? spi_miso[2] :
+        (spi_cs_n == 4'hD) ? spi_miso[1] :
         (spi_cs_n == 4'hE) ? spi_miso[0] :
         1'b0;
 
@@ -110,17 +123,24 @@ module Swadheen_SoC #(
     logic uart0_interrupt, uart1_interrupt;
     logic timer_interrupt;
 
-    logic external_interrupt;
-    assign external_interrupt = |{
+    // Sources of the interrupt controller, bit 0 first (see INTC_SRC_* in peripherals.h)
+    logic [5:0] interrupt_sources;
+    assign interrupt_sources = {
         test_interrupt,
-        uart0_interrupt,
-        uart1_interrupt,
+        spi_intr,
+        i2s_intr,
         i2c_intr,
-        spi_intr
+        uart1_interrupt,
+        uart0_interrupt
     };
 
+    logic external_interrupt;
+
     // Instantiate CPU
-    Hadi_V cpu(
+    Hadi_V #(
+        .RESET_VECTOR(constants::RESET_ADDRESS),
+        .HART_ID(32'h0)
+    ) cpu (
         .clk(clk),
         .rst(rst),
         .memory_fetch_port(fetch_bus.master),
@@ -131,18 +151,20 @@ module Swadheen_SoC #(
 
     
     // Memory bus interconnect
-    wishbone_interface slaves[12]();
+    wishbone_interface slaves[13]();
     wishbone_interconnect #(
-        .NUM_SLAVES(12),
+        .NUM_SLAVES(13),
         .SLAVE_ADDRESS({
             MEMORY_START, LEDS_START, BUTTONS_START, UART_START, 
             UART1_START, TIMER_START, PWM_START, I2C_START, 
-            I2S_START, SPI_START, GPIO_START, TEST_START
+            I2S_START, SPI_START, GPIO_START, TEST_START,
+            INTC_START
         }),
         .SLAVE_SIZE({
             MEMORY_SIZE, LEDS_SIZE, BUTTONS_SIZE, UART_SIZE, 
             UART_SIZE, TIMER_SIZE, PWM_SIZE, I2C_SIZE, 
-            I2S_SIZE, SPI_SIZE, GPIO_SIZE, TEST_SIZE
+            I2S_SIZE, SPI_SIZE, GPIO_SIZE, TEST_SIZE,
+            INTC_SIZE
         })
     ) peripheral_bus_interconnect (
         .clk(clk),
@@ -249,6 +271,19 @@ module Swadheen_SoC #(
         .sda_pad_o(i2c_sda_o),
         .sda_pad_oe(i2c_sda_oe)
     );
+
+    bashi_wb_i2s #(
+        .START_ADDRESS(I2S_START),
+        .SIZE(I2S_SIZE)
+    ) wb_i2s (
+        .clk(clk),
+        .rst(rst),
+        .wb(slaves[8]),
+        .intr(i2s_intr),
+        .i2s_bclk(i2s_bclk),
+        .i2s_lrclk(i2s_lrclk),
+        .i2s_sdout(i2s_sdout)
+    );
     
     karnaphuli_wb_spi #(
         .START_ADDRESS(SPI_START),
@@ -278,12 +313,13 @@ module Swadheen_SoC #(
         .gpiob(gpiob),
         .gpioc(gpioc),
         .uart_tx(uart_tx_gpio),
-        .uart_rx(uart_rx_gpio),
+        .uart_rx(uart_rx_gpio_raw),
+        // dotara's pad_oe is active-low (1 = release the line), the GPIO mux wants an active-high enable
         .i2c_sda_o(i2c_sda_o),
-        .i2c_sda_oe(i2c_sda_oe),
+        .i2c_sda_oe(~i2c_sda_oe),
         .i2c_sda_i(i2c_sda_i),
         .i2c_scl_o(i2c_scl_o),
-        .i2c_scl_oe(i2c_scl_oe),
+        .i2c_scl_oe(~i2c_scl_oe),
         .i2c_scl_i(i2c_scl_i),
         .spi0_mosi(spi_mosi),
         .spi0_sck(spi_sclk),
@@ -293,6 +329,9 @@ module Swadheen_SoC #(
         .spi1_sck(spi_sclk),
         .spi1_cs_n(spi_cs_n[2]),
         .spi1_miso(spi_miso[2]),
+        .i2s_sck(i2s_bclk),
+        .i2s_ws(i2s_lrclk),
+        .i2s_sd_o(i2s_sdout),
         .pwm_out(pwm_out)
     );
 
@@ -304,6 +343,18 @@ module Swadheen_SoC #(
         .rst(rst),
         .interrupt(test_interrupt),
         .wishbone(slaves[11])
+    );
+
+    interrupt_controller #(
+        .ADDRESS(INTC_START),
+        .SIZE(INTC_SIZE),
+        .NUM_SOURCES(6)
+    ) wb_intc (
+        .clk(clk),
+        .rst(rst),
+        .sources(interrupt_sources),
+        .interrupt(external_interrupt),
+        .wishbone(slaves[12])
     );
 
 endmodule

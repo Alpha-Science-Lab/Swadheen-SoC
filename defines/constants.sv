@@ -50,6 +50,9 @@ package constants;
     localparam bit [31:0] GPIO_START = 32'h0008_5600;
     localparam bit [31:0] GPIO_SIZE  = 32'h0000_0017;
 
+    localparam bit [31:0] INTC_START = 32'h0008_5700;
+    localparam bit [31:0] INTC_SIZE  = 32'h0000_0003;
+
     localparam bit [31:0] VGA_START = 32'h0009_0000;
     localparam bit [31:0] VGA_SIZE  = 32'h0000_9600; /* 640 * 480 pixel with 4 bit color depth*/
 

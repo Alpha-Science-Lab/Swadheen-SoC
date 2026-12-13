@@ -5,7 +5,7 @@
  * and the bus error for an address outside the block.
  */
 
-module interrupt_controller_tb;
+module interrupt_controller_top;
     import clk_params::*;
 
     localparam bit [31:0] ADDRESS = 32'h0008_5700;
